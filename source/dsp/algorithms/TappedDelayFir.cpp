@@ -34,34 +34,30 @@ void TappedDelayFir::process (const juce::dsp::ProcessContextReplacing<float>& c
     jassert (numChannels == numTapChannels);
 
     smoothedGain.setTargetValue (juce::Decibels::decibelsToGain (getParameter (Parameter::gain)));
-    const auto requestedTapSize = juce::jlimit (1.f, static_cast<float> (maxTaps), getParameter (Parameter::tapSize));
-    smoothedTapSize.setTargetValue (static_cast<size_t> (requestedTapSize));
+    const auto tapSize = static_cast<size_t> (getParameter (Parameter::tapSize));
 
     if (numChannels == 0)
         return;
 
     for (std::size_t i = 0; i < numSamples; ++i)
     {
-        //get the current smoothed values
         const auto gainLinear = smoothedGain.getNextValue();
-        const auto tapSize    = smoothedTapSize.getNextValue();
 
         //for each channel
         for (std::size_t ch = 0; ch < numChannels; ++ch)
         {
-            //get a reference to our current sample
-            auto& curSample = block.getChannelPointer (ch)[i];
-
             //add current sample value to the tap
+            auto& curSample         = block.getChannelPointer (ch)[i];
             tap.at (ch).at (curTap) = curSample;
 
-            auto filteredSample = 0.f;
-            for (std::size_t t = 0; t < tapSize; ++t)
+            //calculate and set filtered sample value
+            const auto filteredSample = [this, tapSize, ch]()
             {
-                const auto tapIndex = (curTap + maxTaps - t) % maxTaps;
-                filteredSample += tap.at (ch).at (tapIndex);
-            }
-
+                auto sum = 0.f;
+                for (std::size_t t = 0; t < tapSize; ++t)
+                    sum += tap.at (ch).at ((curTap + maxTaps - t) % maxTaps);
+                return sum;
+            }();
             curSample = filteredSample / static_cast<float> (tapSize) * gainLinear;
         }
 

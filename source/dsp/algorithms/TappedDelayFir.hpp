@@ -30,7 +30,6 @@ private:
     std::array<std::array<float, maxTaps>, numTapChannels> tap {};
     size_t                                                 curTap { 0 };
 
-    juce::SmoothedValue<float>  smoothedGain;
-    juce::SmoothedValue<size_t> smoothedTapSize;
+    juce::SmoothedValue<float> smoothedGain;
 };
 } // namespace dsplay
