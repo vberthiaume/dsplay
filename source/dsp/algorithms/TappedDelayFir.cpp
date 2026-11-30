@@ -34,7 +34,8 @@ void TappedDelayFir::process (const juce::dsp::ProcessContextReplacing<float>& c
     jassert (numChannels == numTapChannels);
 
     smoothedGain.setTargetValue (juce::Decibels::decibelsToGain (getParameter (Parameter::gain)));
-    smoothedTapSize.setTargetValue (static_cast<size_t> (getParameter (Parameter::tapSize)));
+    const auto requestedTapSize = juce::jlimit (1.f, static_cast<float> (maxTaps), getParameter (Parameter::tapSize));
+    smoothedTapSize.setTargetValue (static_cast<size_t> (requestedTapSize));
 
     if (numChannels == 0)
         return;
@@ -54,18 +55,17 @@ void TappedDelayFir::process (const juce::dsp::ProcessContextReplacing<float>& c
             //add current sample value to the tap
             tap.at (ch).at (curTap) = curSample;
 
-            //NOW HERE: I tried to replace the tapSizes in this loop by curTap but the glitches are even worse.
-            //maybe I need some kind of circular buffer? There's something I'm missing about the way to manage the tap content
-            //calculate filtered sample value from the current tap
-            curSample = 0.f;
+            auto filteredSample = 0.f;
             for (std::size_t t = 0; t < tapSize; ++t)
-                curSample += tap.at (ch).at (t) / static_cast<float> (tapSize);
+            {
+                const auto tapIndex = (curTap + maxTaps - t) % maxTaps;
+                filteredSample += tap.at (ch).at (tapIndex);
+            }
 
-            //apply the gain
-            curSample *= gainLinear;
+            curSample = filteredSample / static_cast<float> (tapSize) * gainLinear;
         }
 
-        curTap = (curTap + 1) % tapSize;
+        curTap = (curTap + 1) % maxTaps;
     }
 }
 } // namespace dsplay
