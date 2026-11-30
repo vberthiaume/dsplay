@@ -8,7 +8,6 @@ class TappedDelayFir final : public Algorithm
 {
 public:
     static constexpr size_t maxTaps { 100 };
-    static constexpr double defaultSampleRate { 44100.0 };
     static constexpr size_t numTapChannels { 2 };
 
     enum class Parameter : std::uint8_t
@@ -31,5 +30,6 @@ private:
     size_t                                                 curTap { 0 };
 
     juce::SmoothedValue<float> smoothedGain;
+    juce::SmoothedValue<float> smoothedTapSize;
 };
 } // namespace dsplay

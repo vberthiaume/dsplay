@@ -15,6 +15,7 @@ void TappedDelayFir::prepare (const juce::dsp::ProcessSpec& spec)
 {
     sampleRate = spec.sampleRate;
     smoothedGain.reset (sampleRate, smoothingSeconds);
+    smoothedTapSize.reset (sampleRate, smoothingSeconds);
     reset();
 }
 
@@ -24,6 +25,8 @@ void TappedDelayFir::reset() noexcept
         std::ranges::fill (channelTap, 0.f);
 
     curTap = 0;
+    smoothedGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (getParameter (Parameter::gain)));
+    smoothedTapSize.setCurrentAndTargetValue (std::clamp<float> (getParameter (Parameter::tapSize), 1, maxTaps));
 }
 
 void TappedDelayFir::process (const juce::dsp::ProcessContextReplacing<float>& context) noexcept
@@ -31,34 +34,45 @@ void TappedDelayFir::process (const juce::dsp::ProcessContextReplacing<float>& c
     auto&      block       = context.getOutputBlock();
     const auto numSamples  = block.getNumSamples();
     const auto numChannels = block.getNumChannels();
-    jassert (numChannels == numTapChannels);
+    jassert (numChannels <= numTapChannels); //NOLINT
 
     smoothedGain.setTargetValue (juce::Decibels::decibelsToGain (getParameter (Parameter::gain)));
-    const auto tapSize = static_cast<size_t> (getParameter (Parameter::tapSize));
+    smoothedTapSize.setTargetValue (std::clamp<float> (getParameter (Parameter::tapSize), 1, maxTaps));
 
     if (numChannels == 0)
         return;
 
+    const auto actualChannels { std::min (numChannels, numTapChannels) };
     for (std::size_t i = 0; i < numSamples; ++i)
     {
         const auto gainLinear = smoothedGain.getNextValue();
+        const auto curTapSize = smoothedTapSize.getNextValue(); // e.g., 7.3
 
         //for each channel
-        for (std::size_t ch = 0; ch < numChannels; ++ch)
+        for (std::size_t ch = 0; ch < actualChannels; ++ch)
         {
             //add current sample value to the tap
             auto& curSample         = block.getChannelPointer (ch)[i];
             tap.at (ch).at (curTap) = curSample;
 
             //calculate and set filtered sample value
-            const auto filteredSample = [this, tapSize, ch]()
+            const auto filteredSample = [this, curTapSize, ch]()
             {
                 auto sum = 0.f;
-                for (std::size_t t = 0; t < tapSize; ++t)
+
+                // calculate average for whole taps
+                const auto wholeTaps = static_cast<size_t> (curTapSize); // 7
+                for (size_t t = 0; t < wholeTaps; ++t)
                     sum += tap.at (ch).at ((curTap + maxTaps - t) % maxTaps);
+
+                // calculate average for partial tap
+                const auto partialTap = curTapSize - static_cast<float> (wholeTaps); // 0.3
+                if (partialTap > 0.f) // also skips the read when length == maxTaps
+                    sum += partialTap * tap.at (ch).at ((curTap + maxTaps - wholeTaps) % maxTaps);
+
                 return sum;
             }();
-            curSample = filteredSample / static_cast<float> (tapSize) * gainLinear;
+            curSample = filteredSample / curTapSize * gainLinear;
         }
 
         curTap = (curTap + 1) % maxTaps;
