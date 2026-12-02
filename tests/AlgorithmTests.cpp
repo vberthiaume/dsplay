@@ -2,6 +2,7 @@
 #include <dsp/PluginProcessor.h>
 #include <dsp/algorithms/LowPassFilter.h>
 #include <dsp/algorithms/Compressor.h>
+#include <dsp/algorithms/TappedDelayFir.hpp>
 #include <ui/PluginEditor.h>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
@@ -218,15 +219,54 @@ TEST_CASE ("Compressor reduces loud signals and leaves quiet ones alone", "[algo
     setKnob (plugin, Parameter::release, releaseMs);
     setKnob (plugin, Parameter::makeup, makeupDb);
 
-    const auto loudInputRms = loudAmplitude / juce::MathConstants<float>::sqrt2;
-    const auto loudRms      = steadyStateRms (plugin, toneHz, loudAmplitude);
-    const auto reductionDb  = juce::Decibels::gainToDecibels (loudRms / loudInputRms);
+    constexpr auto loudInputRms = loudAmplitude / juce::MathConstants<float>::sqrt2;
+    const auto     loudRms      = steadyStateRms (plugin, toneHz, loudAmplitude);
+    const auto     reductionDb  = juce::Decibels::gainToDecibels (loudRms / loudInputRms);
     CHECK (reductionDb < minReductionDb);
 
     const auto quietAmplitude = juce::Decibels::decibelsToGain (quietLevelDb);
     const auto quietInputRms  = quietAmplitude / juce::MathConstants<float>::sqrt2;
     const auto quietRms       = steadyStateRms (plugin, toneHz, quietAmplitude);
     CHECK (quietRms == Catch::Approx (quietInputRms).epsilon (quietTolerance));
+}
+
+TEST_CASE ("Tapped delay FIR keeps its history when tap size changes", "[algorithms][dsp]")
+{
+    using Parameter = dsplay::TappedDelayFir::Parameter;
+
+    dsplay::TappedDelayFir filter;
+    constexpr auto         initialTapSize { 5.f };
+    filter.setParameter (std::to_underlying (Parameter::tapSize), initialTapSize);
+    filter.prepare ({ .sampleRate       = sampleRate,
+                      .maximumBlockSize = static_cast<std::uint32_t> (blockSize),
+                      .numChannels      = static_cast<std::uint32_t> (numChannels) });
+
+    juce::AudioBuffer<float> buffer (numChannels, blockSize);
+    const auto               processConstantBlock = [&]
+    {
+        for (int ch = 0; ch < numChannels; ++ch)
+            for (int i = 0; i < blockSize; ++i)
+                buffer.setSample (ch, i, 1.f);
+
+        juce::dsp::AudioBlock<float>              audioBlock (buffer);
+        juce::dsp::ProcessContextReplacing<float> context (audioBlock);
+        filter.process (context);
+    };
+
+    constexpr auto numBlocks { 10 };
+    for (int block = 0; block < numBlocks; ++block)
+        processConstantBlock();
+
+    constexpr auto epsilon { 1.e-5f };
+    for (const auto tapSize : { 10.f, 3.f, 20.f, 1.f, 100.f, 5.f })
+    {
+        filter.setParameter (std::to_underlying (Parameter::tapSize), tapSize);
+        processConstantBlock();
+
+        for (int ch = 0; ch < numChannels; ++ch)
+            for (int i = 0; i < blockSize; ++i)
+                CHECK (buffer.getSample (ch, i) == Catch::Approx (1.f).margin (epsilon));
+    }
 }
 
 TEST_CASE ("Switching algorithms while processing is realtime-safe", "[algorithms][rtsan]")

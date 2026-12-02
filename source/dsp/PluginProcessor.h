@@ -6,6 +6,7 @@
 
 #include "algorithms/LowPassFilter.h"
 #include "algorithms/Compressor.h"
+#include "algorithms/TappedDelayFir.hpp"
 
 // NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 class PluginProcessor : public juce::AudioProcessor
@@ -19,8 +20,6 @@ public:
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
 
-    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
-
     void processBlock (juce::AudioBuffer<float>& buffer,
                        juce::MidiBuffer&         midiMessages) noexcept RTSAN_NONBLOCKING override;
 
@@ -29,38 +28,17 @@ public:
 
     const juce::String getName() const override { return JucePlugin_Name; }
 
-    bool acceptsMidi() const override
-    {
-#if JucePlugin_WantsMidiInput
-        return true;
-#else
-        return false;
-#endif
-    }
+    bool acceptsMidi() const override { return false; }
 
-    bool producesMidi() const override
-    {
-#if JucePlugin_ProducesMidiOutput
-        return true;
-#else
-        return false;
-#endif
-    }
+    bool producesMidi() const override { return false; }
 
-    bool isMidiEffect() const override
-    {
-#if JucePlugin_IsMidiEffect
-        return true;
-#else
-        return false;
-#endif
-    }
+    bool isMidiEffect() const override { return false; }
 
     double getTailLengthSeconds() const override { return 0.0; }
 
-    int                getNumPrograms() override;
-    int                getCurrentProgram() override;
-    void               setCurrentProgram (int index) override;
+    int                getNumPrograms() override { return 1; }
+    int                getCurrentProgram() override { return 0; }
+    void               setCurrentProgram (int index) override { juce::ignoreUnused (index); }
     const juce::String getProgramName (int index) override; // NOLINT
     void               changeProgramName (int index, const juce::String& newName) override;
 
@@ -98,15 +76,18 @@ public:
     void               setBypassed (bool shouldBypass) noexcept { bypassed.store (shouldBypass); }
     [[nodiscard]] bool isBypassed() const noexcept { return bypassed.load(); }
 
+    // protected:
+    bool isBusesLayoutSupported (const BusesLayout& /*layouts*/) const override { return true; }
+
 private:
-    // The algorithms available in the playground. To add one: a member here, an entry in `algorithms` (its order is the
-    // combo box order) and bump the array size.
-    dsplay::LowPassFilter lowPassFilter;
-    dsplay::Compressor    compressor;
+    // The algorithms available in the playground. To add one: a member here, an entry in `algorithms` (its order is the combo box order) and bump the array size.
+    dsplay::LowPassFilter  lowPassFilter;
+    dsplay::Compressor     compressor;
+    dsplay::TappedDelayFir tappedDelayFir;
 
-    std::array<dsplay::Algorithm*, 2> algorithms { &lowPassFilter, &compressor };
+    std::array<dsplay::Algorithm*, 3> algorithms { &lowPassFilter, &compressor, &tappedDelayFir };
 
-    std::atomic<int> selectedAlgorithm { 0 };
+    std::atomic<int> selectedAlgorithm { 2 };
 
     // Audio thread only: which algorithm processed the previous block, to detect switches.
     int activeAlgorithm { -1 };

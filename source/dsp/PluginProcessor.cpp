@@ -6,13 +6,8 @@
 
 PluginProcessor::PluginProcessor() // NOLINT
 : AudioProcessor (BusesProperties()
-#if ! JucePlugin_IsMidiEffect
-#if ! JucePlugin_IsSynth
                       .withInput ("Input", juce::AudioChannelSet::stereo(), true)
-#endif
-                      .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
-#endif
-  )
+                      .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
 {
 }
 
@@ -29,23 +24,6 @@ void PluginProcessor::setKnobValue (std::size_t knob, float value) noexcept
 float PluginProcessor::getKnobValue (std::size_t knob) const noexcept
 {
     return getAlgorithm (getSelectedAlgorithmIndex()).getParameter (knob);
-}
-
-int PluginProcessor::getNumPrograms() { return 1; }
-
-int PluginProcessor::getCurrentProgram() { return 0; }
-
-void PluginProcessor::setCurrentProgram (int index) { juce::ignoreUnused (index); }
-
-const juce::String PluginProcessor::getProgramName (int index) // NOLINT
-{
-    juce::ignoreUnused (index);
-    return {};
-}
-
-void PluginProcessor::changeProgramName (int index, const juce::String& newName) // NOLINT
-{
-    juce::ignoreUnused (index, newName);
 }
 
 void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock) // NOLINT
@@ -100,28 +78,6 @@ void PluginProcessor::releaseResources()
     // When playback stops, you can use this as an opportunity to free up any spare memory, etc.
 }
 
-bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
-{
-#if JucePlugin_IsMidiEffect
-    juce::ignoreUnused (layouts);
-    return true;
-#else
-    // This is the place where you check if the layout is supported.
-    // In this template code we only support mono or stereo.
-    if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::mono()
-        && layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
-        return false;
-
-    // This checks if the input layout matches the output layout
-#if ! JucePlugin_IsSynth
-    if (layouts.getMainOutputChannelSet() != layouts.getMainInputChannelSet())
-        return false;
-#endif
-
-    return true;
-#endif
-}
-
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages) noexcept
 {
     juce::ignoreUnused (midiMessages);
@@ -157,6 +113,17 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
     juce::dsp::AudioBlock<float> block (buffer);
     algorithm.process (juce::dsp::ProcessContextReplacing<float> (block));
+}
+
+const juce::String PluginProcessor::getProgramName (int index)
+{
+    juce::ignoreUnused (index);
+    return {};
+}
+
+void PluginProcessor::changeProgramName (int index, const juce::String& newName) //NOLINT
+{
+    juce::ignoreUnused (index, newName);
 }
 
 void PluginProcessor::getStateInformation (juce::MemoryBlock& destData) // NOLINT
