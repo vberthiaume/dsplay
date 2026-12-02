@@ -235,9 +235,11 @@ TEST_CASE ("Tapped delay FIR keeps its history when tap size changes", "[algorit
     using Parameter = dsplay::TappedDelayFir::Parameter;
 
     dsplay::TappedDelayFir filter;
-    constexpr auto         tapSize { 5.f };
-    filter.setParameter (std::to_underlying (Parameter::tapSize), tapSize);
-    filter.prepare ({ sampleRate, static_cast<std::uint32_t> (blockSize), static_cast<std::uint32_t> (numChannels) });
+    constexpr auto         initialTapSize { 5.f };
+    filter.setParameter (std::to_underlying (Parameter::tapSize), initialTapSize);
+    filter.prepare ({ .sampleRate       = sampleRate,
+                      .maximumBlockSize = static_cast<std::uint32_t> (blockSize),
+                      .numChannels      = static_cast<std::uint32_t> (numChannels) });
 
     juce::AudioBuffer<float> buffer (numChannels, blockSize);
     const auto               processConstantBlock = [&]
