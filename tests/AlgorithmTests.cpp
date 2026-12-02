@@ -235,7 +235,8 @@ TEST_CASE ("Tapped delay FIR keeps its history when tap size changes", "[algorit
     using Parameter = dsplay::TappedDelayFir::Parameter;
 
     dsplay::TappedDelayFir filter;
-    filter.setParameter (std::to_underlying (Parameter::tapSize), 5.f);
+    constexpr auto         tapSize { 5.f };
+    filter.setParameter (std::to_underlying (Parameter::tapSize), tapSize);
     filter.prepare ({ sampleRate, static_cast<std::uint32_t> (blockSize), static_cast<std::uint32_t> (numChannels) });
 
     juce::AudioBuffer<float> buffer (numChannels, blockSize);
@@ -250,9 +251,11 @@ TEST_CASE ("Tapped delay FIR keeps its history when tap size changes", "[algorit
         filter.process (context);
     };
 
-    for (int block = 0; block < 10; ++block)
+    constexpr auto numBlocks { 10 };
+    for (int block = 0; block < numBlocks; ++block)
         processConstantBlock();
 
+    constexpr auto epsilon { 1.e-5f };
     for (const auto tapSize : { 10.f, 3.f, 20.f, 1.f, 100.f, 5.f })
     {
         filter.setParameter (std::to_underlying (Parameter::tapSize), tapSize);
@@ -260,7 +263,7 @@ TEST_CASE ("Tapped delay FIR keeps its history when tap size changes", "[algorit
 
         for (int ch = 0; ch < numChannels; ++ch)
             for (int i = 0; i < blockSize; ++i)
-                CHECK (buffer.getSample (ch, i) == Catch::Approx (1.f).margin (1.e-5f));
+                CHECK (buffer.getSample (ch, i) == Catch::Approx (1.f).margin (epsilon));
     }
 }
 

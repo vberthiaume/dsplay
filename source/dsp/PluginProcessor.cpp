@@ -94,7 +94,6 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (loopSource && loopEnabled.load() && ! isHostPlaying())
         loopSource->getNextAudioBlock (juce::AudioSourceChannelInfo (buffer));
 
-    //NOW HERE WE NEED TO RAMP THIS
     // While bypassed, forget the active algorithm so the reset below gives it a clean start once bypass is lifted.
     if (bypassed.load())
     {

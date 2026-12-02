@@ -56,7 +56,7 @@ void TappedDelayFir::process (const juce::dsp::ProcessContextReplacing<float>& c
             tap.at (ch).at (curTap) = curSample;
 
             //calculate and set filtered sample value
-            const auto filteredSample = [this, curTapSize, ch]()
+            const auto filteredSample = [this, curTapSize, ch]
             {
                 auto sum = 0.f;
 
