@@ -18,7 +18,7 @@ void PluginProcessor::setSelectedAlgorithm (int index) noexcept
 
 void PluginProcessor::setKnobValue (std::size_t knob, float value) noexcept
 {
-    algorithms[static_cast<std::size_t> (getSelectedAlgorithmIndex())]->setParameter (knob, value);
+    algorithms.at (static_cast<std::size_t> (getSelectedAlgorithmIndex()))->setParameter (knob, value);
 }
 
 float PluginProcessor::getKnobValue (std::size_t knob) const noexcept
@@ -57,9 +57,9 @@ void PluginProcessor::loadLoop (double sampleRate)
     const auto               ratio = reader->sampleRate / sampleRate;
     juce::AudioBuffer<float> resampled (file.getNumChannels(), static_cast<int> (file.getNumSamples() / ratio));
 
+    const auto samples { resampled.getNumSamples() };
     for (int ch = 0; ch < file.getNumChannels(); ++ch)
-        juce::LagrangeInterpolator().process (
-            ratio, file.getReadPointer (ch), resampled.getWritePointer (ch), resampled.getNumSamples());
+        juce::LagrangeInterpolator().process (ratio, file.getReadPointer (ch), resampled.getWritePointer (ch), samples);
 
     loopSource.emplace (resampled, true, true);
 }
