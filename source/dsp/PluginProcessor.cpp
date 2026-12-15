@@ -38,7 +38,7 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock) // 
         algorithm->prepare (spec);
 
     // Force a reset of whichever algorithm runs first.
-    activeAlgorithm = -1;
+    activeAlgorithmId = -1;
 
     loadLoop (sampleRate);
 }
@@ -73,46 +73,39 @@ bool PluginProcessor::isHostPlaying() const noexcept
     return false;
 }
 
-void PluginProcessor::releaseResources()
+void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& /*midiMessages*/) noexcept
 {
-    // When playback stops, you can use this as an opportunity to free up any spare memory, etc.
-}
-
-void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages) noexcept
-{
-    juce::ignoreUnused (midiMessages);
-
     juce::ScopedNoDenormals noDenormals;
     const auto              totalNumInputChannels  = getTotalNumInputChannels();
     const auto              totalNumOutputChannels = getTotalNumOutputChannels();
 
-    // Output channels without a matching input may contain garbage; clear them before processing.
-    for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
-        buffer.clear (i, 0, buffer.getNumSamples());
+    for (auto curChannel = totalNumInputChannels; curChannel < totalNumOutputChannels; ++curChannel)
+        buffer.clear (curChannel, 0, buffer.getNumSamples());
 
-    // Standalone has no transport, so the loop plays whenever it's enabled. In a DAW the host's audio takes over while its transport runs.
+    // Play the loop if it's enabled and we're not in a DAW that's currently playing
     if (loopSource && loopEnabled.load() && ! isHostPlaying())
         loopSource->getNextAudioBlock (juce::AudioSourceChannelInfo (buffer));
 
     // While bypassed, forget the active algorithm so the reset below gives it a clean start once bypass is lifted.
     if (bypassed.load())
     {
-        activeAlgorithm = -1;
+        activeAlgorithmId = -1;
         return;
     }
 
-    // Hard switch: the newly selected algorithm starts from a clean state.
-    const auto selected  = getSelectedAlgorithmIndex();
-    auto&      algorithm = *algorithms[static_cast<std::size_t> (selected)];
+    const auto curAlgoId = getSelectedAlgorithmIndex();
+    auto&      curAlgo   = *algorithms.at (static_cast<std::size_t> (curAlgoId));
 
-    if (selected != activeAlgorithm)
+    if (curAlgoId != activeAlgorithmId)
     {
-        algorithm.reset();
-        activeAlgorithm = selected;
+        // Hard switch: the newly selected algorithm starts from a clean state.
+        curAlgo.reset();
+        activeAlgorithmId = curAlgoId;
     }
 
+    // render the buffer in the current algorithm
     juce::dsp::AudioBlock<float> block (buffer);
-    algorithm.process (juce::dsp::ProcessContextReplacing<float> (block));
+    curAlgo.process (juce::dsp::ProcessContextReplacing<float> (block));
 }
 
 juce::AudioProcessorEditor*         PluginProcessor::createEditor() { return new PluginEditor (*this); } // NOLINT
