@@ -25,25 +25,18 @@ public:
 
     juce::AudioProcessorEditor* createEditor() override;
     bool                        hasEditor() const override { return true; }
-
-    const juce::String getName() const override { return JucePlugin_Name; }
-
-    bool acceptsMidi() const override { return false; }
-
-    bool producesMidi() const override { return false; }
-
-    bool isMidiEffect() const override { return false; }
-
-    double getTailLengthSeconds() const override { return 0.0; }
-
-    int                getNumPrograms() override { return 1; }
-    int                getCurrentProgram() override { return 0; }
-    void               setCurrentProgram (int index) override { juce::ignoreUnused (index); }
-    const juce::String getProgramName (int index) override; // NOLINT
-    void               changeProgramName (int index, const juce::String& newName) override;
-
-    void getStateInformation (juce::MemoryBlock& destData) override;
-    void setStateInformation (const void* data, int sizeInBytes) override;
+    const juce::String          getName() const override { return JucePlugin_Name; }
+    bool                        acceptsMidi() const override { return false; }
+    bool                        producesMidi() const override { return false; }
+    bool                        isMidiEffect() const override { return false; }
+    double                      getTailLengthSeconds() const override { return 0.0; }
+    int                         getNumPrograms() override { return 1; }
+    int                         getCurrentProgram() override { return 0; }
+    void                        setCurrentProgram (int /*index*/) override {}
+    const juce::String          getProgramName (int /*index*/) override { return {}; } // NOLINT
+    void                        changeProgramName (int /*index*/, const juce::String& /*newName*/) override {}
+    void                        getStateInformation (juce::MemoryBlock& /*destData*/) override {}
+    void                        setStateInformation (const void* /*data*/, int /*sizeInBytes*/) override {}
 
     // The UI talks to the processor only through these. The selected algorithm and its knob values are atomics, so they can be set from the message thread while processBlock reads them.
     void              setSelectedAlgorithm (int index) noexcept;
@@ -53,8 +46,9 @@ public:
 
     [[nodiscard]] const dsplay::Algorithm& getAlgorithm (int index) const
     {
-        return *algorithms[static_cast<std::size_t> (index)];
+        return *algorithms.at (static_cast<std::size_t> (index));
     }
+
     [[nodiscard]] const dsplay::AlgorithmDescriptor& getSelectedDescriptor() const noexcept
     {
         return getAlgorithm (getSelectedAlgorithmIndex()).getDescriptor();

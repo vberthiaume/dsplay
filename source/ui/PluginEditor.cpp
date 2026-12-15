@@ -21,13 +21,13 @@ PluginEditor::PluginEditor (PluginProcessor& processorToUse)
 
     for (std::size_t i = 0; i < numKnobs; ++i)
     {
-        auto& [slider, label] = knobs[i];
+        auto& [slider, label] = knobs.at (i);
 
         slider.setComponentID (knobSliderId (i));
         slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, textBoxWidth, textBoxHeight);
         slider.onValueChange
-            = [this, i] { processorRef.setKnobValue (i, static_cast<float> (knobs[i].slider.getValue())); };
+            = [this, i] { processorRef.setKnobValue (i, static_cast<float> (knobs.at (i).slider.getValue())); };
         addAndMakeVisible (slider);
 
         label.setComponentID (knobLabelId (i));
@@ -69,12 +69,12 @@ void PluginEditor::updateKnobsForSelectedAlgorithm()
 {
     const auto& descriptor = processorRef.getSelectedDescriptor();
 
-    for (std::size_t i = 0; i < numKnobs; ++i)
+    for (std::size_t curKnob = 0; curKnob < numKnobs; ++curKnob)
     {
-        auto& [slider, label] = knobs[i];
-        const auto used       = i < descriptor.numParameters;
+        auto& [slider, label] = knobs.at (curKnob);
 
-        if (! used)
+        // disable slider if it's not needed by the current algorithm
+        if (curKnob >= descriptor.numParameters)
         {
             label.setText ("", juce::dontSendNotification);
             slider.setEnabled (false);
@@ -83,7 +83,7 @@ void PluginEditor::updateKnobsForSelectedAlgorithm()
             continue;
         }
 
-        const auto& parameter = descriptor.parameters[i];
+        const auto& parameter = descriptor.parameters.at (curKnob);
 
         label.setText (parameter.name, juce::dontSendNotification);
         slider.setEnabled (true);
@@ -99,7 +99,7 @@ void PluginEditor::updateKnobsForSelectedAlgorithm()
         slider.setNumDecimalPlacesToDisplay (parameter.decimals);
 
         // Each algorithm keeps its own values, so switching back restores where the knobs were.
-        slider.setValue (processorRef.getKnobValue (i), juce::dontSendNotification);
+        slider.setValue (processorRef.getKnobValue (curKnob), juce::dontSendNotification);
     }
 }
 
@@ -107,6 +107,7 @@ void PluginEditor::paint (juce::Graphics& g)
 {
     g.fillAll (getLookAndFeel().findColour (juce::ResizableWindow::backgroundColourId));
 
+    // draw footer
     g.setColour (juce::Colours::white.withAlpha (footerAlpha));
     g.setFont (juce::FontOptions { fontSize * footerFontScale });
     const auto footer = juce::String() + PRODUCT_NAME_WITHOUT_VERSION + " v" VERSION + " (" + CMAKE_BUILD_TYPE + ")";
